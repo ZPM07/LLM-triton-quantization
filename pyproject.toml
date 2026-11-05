@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "int4-llm"
+version = "0.1.0"
+description = "INT4 weight quantization, packing and Triton GEMM for Llama-3.2-1B-Instruct"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "torch",
+    "triton",
+    "transformers>=4.51,<5",
+    "datasets>=3",
+    "numpy",
+    "matplotlib",
+    "pyyaml",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = [
+    "gpu: тесты, требующие NVIDIA GPU (выключаются через -m 'not gpu')",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]

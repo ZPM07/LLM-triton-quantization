@@ -1,0 +1,32 @@
+from pathlib import Path
+
+
+def find_project_root(current_path: Path) -> Path:
+    for parent in [current_path, *current_path.parents]:
+        if (parent / ".git").exists() or (parent / "pyproject.toml").exists():
+            return parent
+    raise FileNotFoundError("Project root not found")
+
+
+PROJECT_ROOT = find_project_root(Path(__file__).resolve())
+
+# Результаты экспериментов: CSV, PPL, снимки окружения (коммитятся)
+RESULTS_DIR = PROJECT_ROOT / 'results'
+BENCHMARK_RESULTS_DIR = RESULTS_DIR / 'benchmarks'
+PERPLEXITY_RESULTS_DIR = RESULTS_DIR / 'perplexity'
+ENVIRONMENT_RESULTS_DIR = RESULTS_DIR / 'environment'
+
+# Отчёты по этапам
+REPORTS_DIR = PROJECT_ROOT / 'reports' / 'task_reports'
+
+# Конфигурации экспериментов
+CONFIGS_DIR = PROJECT_ROOT / 'configs'
+
+# Веса моделей и HF-кэш (gitignored)
+MODELS_DIR = PROJECT_ROOT / 'models'
+HF_HOME_DIR = MODELS_DIR / 'hf'
+
+for directory in (RESULTS_DIR, BENCHMARK_RESULTS_DIR, PERPLEXITY_RESULTS_DIR,
+                  ENVIRONMENT_RESULTS_DIR, REPORTS_DIR, CONFIGS_DIR,
+                  MODELS_DIR, HF_HOME_DIR):
+    directory.mkdir(parents=True, exist_ok=True)
