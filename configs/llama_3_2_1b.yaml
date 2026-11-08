@@ -8,7 +8,7 @@ quantization:
   method: symmetric_per_group   # signed INT4, two's complement, диапазон [-8, 7]
   group_size: 128               # группы вдоль K каждой строки весов
   scale_compute_dtype: float32  # amax и scale считаются в FP32
-  scale_store_dtype: null       # fp16 или bf16 — зафиксировать на этапе 1
+  scale_store_dtype: float16    # выбран fp16, зафиксирован на этапе 1
 
 packing:
   primary: int8                 # 2 INT4 на байт; чётный индекс — младший nibble

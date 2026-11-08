@@ -44,6 +44,8 @@ def test_config_pinned_values():
     config = yaml.safe_load(CONFIG_PATH.read_text(encoding="utf-8"))
     assert config["model_id"] == "unsloth/Llama-3.2-1B-Instruct"
     assert config["quantization"]["group_size"] == 128
+    assert config["quantization"]["scale_compute_dtype"] == "float32"
+    assert config["quantization"]["scale_store_dtype"] == "float16"
     assert config["gemm"]["m_values"] == [128, 512, 2048]
     assert config["gemm"]["reference_tolerance"] == {"rtol": 0.02, "atol": 0.02}
     assert config["perplexity"]["dataset"] == "Salesforce/wikitext"
