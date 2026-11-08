@@ -23,7 +23,7 @@ from int4_llm.paths import HF_HOME_DIR, PERPLEXITY_RESULTS_DIR
 OUTPUT_PATH = PERPLEXITY_RESULTS_DIR / "baseline_ppl.csv"
 
 
-def main() -> None:
+def main():
     os.environ["HF_HOME"] = str(HF_HOME_DIR)
 
     import yaml

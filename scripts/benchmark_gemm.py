@@ -41,7 +41,7 @@ def load_target_shapes(layers_csv: Path) -> dict[tuple[int, int], str]:
     return shapes
 
 
-def main() -> None:
+def main():
     import yaml
 
     parser = argparse.ArgumentParser(description=__doc__)

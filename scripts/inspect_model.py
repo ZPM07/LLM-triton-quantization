@@ -14,7 +14,7 @@ from int4_llm.paths import CONFIGS_DIR, HF_HOME_DIR, RESULTS_DIR
 CONFIG_PATH = CONFIGS_DIR / "llama_3_2_1b.yaml"
 
 
-def main() -> None:
+def main():
     import yaml
 
     os.environ["HF_HOME"] = str(HF_HOME_DIR)
