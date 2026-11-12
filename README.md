@@ -36,9 +36,10 @@ uv run pytest tests                # полные тесты (нужна сво�
 
 Каркас репозитория развёрнут по техническому заданию. Этап 0 (проверка
 окружения, инспекция модели, BF16 baseline), этап 1 (PyTorch reference
-квантизации) и этап 2 (packing/unpacking reference и Triton-кернелы)
-выполнены, артефакты в `results/`. Порядок работ, формат данных, отчётов и
-критерии приёмки определяет технический контракт проекта.
+квантизации), этап 2 (packing/unpacking reference и Triton-кернелы) и
+этап 3 (Triton INT4 GEMM с fused dequantization) выполнены, артефакты в
+`results/`. Порядок работ, формат данных, отчётов и критерии приёмки
+определяет технический контракт проекта.
 
 ## Reference-квантизация (этап 1)
 
@@ -70,3 +71,25 @@ reference (`int4_llm.quantization.pack`), Triton-кернелов
 Учёт памяти (packed + scales + padding-нибблы) —
 `int4_llm.evaluation.memory.packing_memory_stats`; таблица по формам
 слоёв Llama и edge-формам — `results/packing/memory_table.csv`.
+
+## Triton INT4 GEMM (этап 3)
+
+`int4_llm.kernels.int4_gemm.int4_gemm(x, packed_w, scales, n, k,
+group_size=128)` считает `y[M, N] = x[M, K] @ dequant(W_q).T` без создания
+полного dequantized W в global memory (fused dequantization + BF16
+`tl.dot` с FP32-аккумуляцией, не native INT4 Tensor Core GEMM). Кернел
+загружает блоки packed-весов, извлекает signed INT4 со знаком
+расширением, умножает на scale своей строки и своей группы K, приводит к
+BF16. `int4_gemm_reference` — эталон корректности для сверки: unpack,
+dequantize, явное округление восстановленного веса к BF16 (семантика
+операндов как в кернеле) и FP32-матму. `int4_gemm_fp32_diagnostic` —
+отдельный диагностический FP32-reference без BF16-округления веса (для
+анализа ошибок квантизации, не для сверки с допуском).
+
+Параметры тайлинга `block_m`/`block_n`/`block_k` (степени двойки >= 16,
+по умолчанию 64) и `num_warps`/`num_stages` задаются в вызове;
+обязательное ограничение `group_size % block_k == 0` гарантирует, что блок
+K никогда не пересекает границу группы scale. Допуск сверки с эталоном
+`rtol=atol=2e-2` зафиксирован в тестах; фактические ошибки и latency —
+`results/gemm/gemm_vs_reference.csv`.
+

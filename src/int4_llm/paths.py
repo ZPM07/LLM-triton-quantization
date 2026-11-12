@@ -13,6 +13,7 @@ PROJECT_ROOT = find_project_root(Path(__file__).resolve())
 # Результаты экспериментов: CSV, PPL, снимки окружения (коммитятся)
 RESULTS_DIR = PROJECT_ROOT / 'results'
 BENCHMARK_RESULTS_DIR = RESULTS_DIR / 'benchmarks'
+GEMM_RESULTS_DIR = RESULTS_DIR / 'gemm'
 PERPLEXITY_RESULTS_DIR = RESULTS_DIR / 'perplexity'
 ENVIRONMENT_RESULTS_DIR = RESULTS_DIR / 'environment'
 
@@ -26,7 +27,8 @@ CONFIGS_DIR = PROJECT_ROOT / 'configs'
 MODELS_DIR = PROJECT_ROOT / 'models'
 HF_HOME_DIR = MODELS_DIR / 'hf'
 
-for directory in (RESULTS_DIR, BENCHMARK_RESULTS_DIR, PERPLEXITY_RESULTS_DIR,
+for directory in (RESULTS_DIR, BENCHMARK_RESULTS_DIR, GEMM_RESULTS_DIR,
+                  PERPLEXITY_RESULTS_DIR,
                   ENVIRONMENT_RESULTS_DIR, REPORTS_DIR, CONFIGS_DIR,
                   MODELS_DIR, HF_HOME_DIR):
     directory.mkdir(parents=True, exist_ok=True)
