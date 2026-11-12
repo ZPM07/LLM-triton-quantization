@@ -45,11 +45,11 @@ def _fail(message: str) -> ValueError:
 
 @triton.jit
 def _int4_gemm_kernel(
-    x_ptr, w_ptr, s_ptr, y_ptr,
+    x_ptr, w_ptr, s_ptr, y_ptr, b_ptr,
     m, n, k, num_groups, group_size,
     stride_xm, stride_wn, stride_ym,
     BLOCK_M: tl.constexpr, BLOCK_N: tl.constexpr, BLOCK_K: tl.constexpr,
-    ITEMS_PER_UNIT: tl.constexpr,
+    ITEMS_PER_UNIT: tl.constexpr, HAS_BIAS: tl.constexpr,
 ):
     """Один tile [BLOCK_M, BLOCK_N]: fused unpack -> scale -> BF16 tl.dot."""
     pid_m = tl.program_id(0)
@@ -79,6 +79,9 @@ def _int4_gemm_kernel(
                         mask=mask_n, other=0.0).to(tl.float32)
         b = (signed.to(tl.float32) * scale[:, None]).to(tl.bfloat16)
         acc += tl.dot(a, tl.trans(b))
+    if HAS_BIAS:
+        bias = tl.load(b_ptr + offs_n, mask=mask_n, other=0.0).to(tl.float32)
+        acc += bias[None, :]
     y = acc.to(y_ptr.dtype.element_ty)
     tl.store(y_ptr + offs_m[:, None] * stride_ym + offs_n[None, :], y,
              mask=mask_m[:, None] & mask_n[None, :])
@@ -110,7 +113,8 @@ def _validate_tile_size(block: int, name: str) -> None:
 def _validate_gemm_inputs(x: torch.Tensor, packed_w: torch.Tensor,
                           scales: torch.Tensor, n: int, k: int,
                           group_size: int, block_m: int, block_n: int,
-                          block_k: int) -> int:
+                          block_k: int, output_dtype: torch.dtype,
+                          bias: torch.Tensor | None) -> int:
     """Проверяет аргументы GEMM; логические проверки до обращений к device.
 
     Возвращает items_per_unit packed-формата.
@@ -133,18 +137,30 @@ def _validate_gemm_inputs(x: torch.Tensor, packed_w: torch.Tensor,
                     f"N={n}, K={k} при group_size={group_size}")
     if not scales.is_floating_point():
         raise _fail(f"scales должен быть плавающего типа, получен {scales.dtype}")
-    for tensor, name in ((x, "x"), (packed_w, "packed_w"), (scales, "scales")):
-        if not tensor.is_cuda:
-            raise _fail(f"Triton GEMM требует CUDA-тензор {name}")
+    if bias is not None:
+        if bias.ndim != 1 or bias.shape[0] != n:
+            raise _fail(f"bias должен быть формы [{n}], "
+                        f"получена форма {tuple(bias.shape)}")
+        if bias.dtype != output_dtype:
+            raise _fail(f"bias должен быть dtype {output_dtype}, "
+                        f"получен {bias.dtype}")
+    checked = ((x, "x"), (packed_w, "packed_w"), (scales, "scales"))
+    if bias is not None:
+        checked += ((bias, "bias"),)
+    for tensor, name in checked:
         if not tensor.is_contiguous():
             raise _fail(f"{name} должен быть contiguous (stride строки равен "
                         "его последней размерности)")
+    for tensor, name in checked:
+        if not tensor.is_cuda:
+            raise _fail(f"Triton GEMM требует CUDA-тензор {name}")
     return items_per_unit
 
 
 def int4_gemm(x: torch.Tensor, packed_w: torch.Tensor, scales: torch.Tensor,
               n: int, k: int, group_size: int = 128,
-              output_dtype: torch.dtype = torch.bfloat16, *,
+              output_dtype: torch.dtype = torch.bfloat16,
+              bias: torch.Tensor | None = None, *,
               block_m: int = DEFAULT_BLOCK_M, block_n: int = DEFAULT_BLOCK_N,
               block_k: int = DEFAULT_BLOCK_K,
               num_warps: int = DEFAULT_NUM_WARPS,
@@ -159,6 +175,9 @@ def int4_gemm(x: torch.Tensor, packed_w: torch.Tensor, scales: torch.Tensor,
         k: количество столбцов W (внутренняя размерность).
         group_size: размер группы квантизации вдоль K.
         output_dtype: dtype выхода, по умолчанию BF16.
+        bias: смещение [N] dtype output_dtype (CUDA, contiguous) —
+            прибавляется к FP32-аккумуляции до округления, как epilogue
+            F.linear; None — без смещения.
         block_m: высота tile по M, степень двойки не меньше 16.
         block_n: ширина tile по N, степень двойки не меньше 16.
         block_k: глубина tile по K; должен делить group_size, чтобы блок
@@ -167,18 +186,19 @@ def int4_gemm(x: torch.Tensor, packed_w: torch.Tensor, scales: torch.Tensor,
         num_stages: конвейерных стадий загрузки.
     """
     items_per_unit = _validate_gemm_inputs(x, packed_w, scales, n, k,
-                                           group_size, block_m, block_n, block_k)
+                                           group_size, block_m, block_n,
+                                           block_k, output_dtype, bias)
     m = x.shape[0]
     y = torch.empty(m, n, dtype=output_dtype, device=x.device)
     if m == 0 or n == 0:
         return y
     grid = (triton.cdiv(m, block_m), triton.cdiv(n, block_n))
     _int4_gemm_kernel[grid](
-        x, packed_w, scales, y,
+        x, packed_w, scales, y, bias,
         m, n, k, scales.shape[1], group_size,
         x.stride(0), packed_w.stride(0), y.stride(0),
         BLOCK_M=block_m, BLOCK_N=block_n, BLOCK_K=block_k,
-        ITEMS_PER_UNIT=items_per_unit,
+        ITEMS_PER_UNIT=items_per_unit, HAS_BIAS=bias is not None,
         num_warps=num_warps, num_stages=num_stages)
     return y
 

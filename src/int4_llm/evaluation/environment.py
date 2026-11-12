@@ -1,10 +1,13 @@
 """Снимок окружения experiment'а: версии, GPU, git commit, smoke-проверка Triton."""
 
+import logging
 import platform
 import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 SNAPSHOT_KEYS = (
     "timestamp",
@@ -107,10 +110,48 @@ def _package_version(name: str) -> str:
         return "не установлен"
 
 
+GPU_LIMITS_QUERY = ("clocks.sm,clocks.max.sm,power.limit,power.default_limit,"
+                    "pstate,temperature.gpu")
+
+
+def collect_gpu_limits_info(device_index: int = 0) -> dict:
+    """Частоты, лимиты питания и состояние GPU для воспроизводимости замеров.
+
+    Требования этапа 4 фиксируют clock/power ограничения, если доступны.
+    device_index передаётся nvidia-smi напрямую: при выставленном
+    CUDA_VISIBLE_DEVICES нумерация nvidia-smi может не совпадать с torch,
+    тогда в снимок попадут данные другой физической карты. При недоступном
+    nvidia-smi возвращает пустой dict, не прерывая benchmark.
+    """
+    try:
+        output = subprocess.run(
+            ["nvidia-smi", "-i", str(device_index),
+             f"--query-gpu={GPU_LIMITS_QUERY}", "--format=csv,noheader"],
+            capture_output=True, text=True, check=True,
+        ).stdout.strip().splitlines()[0]
+    except (OSError, subprocess.CalledProcessError, IndexError) as exc:
+        logger.error(f"Не удалось получить clock/power ограничения GPU: {exc}")
+        return {}
+    names = GPU_LIMITS_QUERY.split(",")
+    values = [part.strip() for part in output.split(",")]
+    if len(values) != len(names):
+        logger.error(f"Неожиданный вывод nvidia-smi по ограничениям: {output!r}")
+        return {}
+    return dict(zip(names, values))
+
+
 def save_environment_snapshot(path: Path,
-                              include_triton_smoke: bool = True) -> Path:
-    """Пишет environment.txt (key: value построчно), возвращает путь."""
+                              include_triton_smoke: bool = True,
+                              extra_info: dict | None = None) -> Path:
+    """Пишет environment.txt (key: value построчно), возвращает путь.
+
+    extra_info дописывается после базовой информации (ключи задаёт вызывающий
+    код, напр. gpu_-префикс clock/power ограничений) без изменения порядка
+    базовых ключей.
+    """
     info = collect_environment_info(include_triton_smoke=include_triton_smoke)
+    if extra_info:
+        info = {**info, **extra_info}
     lines = [f"{key}: {value}" for key, value in info.items()]
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")

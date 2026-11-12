@@ -36,10 +36,11 @@ uv run pytest tests                # полные тесты (нужна сво�
 
 Каркас репозитория развёрнут по техническому заданию. Этап 0 (проверка
 окружения, инспекция модели, BF16 baseline), этап 1 (PyTorch reference
-квантизации), этап 2 (packing/unpacking reference и Triton-кернелы) и
-этап 3 (Triton INT4 GEMM с fused dequantization) выполнены, артефакты в
-`results/`. Порядок работ, формат данных, отчётов и критерии приёмки
-определяет технический контракт проекта.
+квантизации), этап 2 (packing/unpacking reference и Triton-кернелы),
+этап 3 (Triton INT4 GEMM с fused dequantization) и этап 4 (GEMM benchmark
+BF16 против INT4 и анализ памяти) выполнены, артефакты в `results/`.
+Порядок работ, формат данных, отчётов и критерии приёмки определяет
+технический контракт проекта.
 
 ## Reference-квантизация (этап 1)
 
@@ -92,4 +93,28 @@ dequantize, явное округление восстановленного в�
 K никогда не пересекает границу группы scale. Допуск сверки с эталоном
 `rtol=atol=2e-2` зафиксирован в тестах; фактические ошибки и latency —
 `results/gemm/gemm_vs_reference.csv`.
+
+## GEMM benchmark и память (этап 4)
+
+`uv run python scripts/benchmark_int4_gemm.py` (есть `--smoke`) честно
+сравнивает BF16 и INT4 на уникальных формах целевых слоёв Llama
+(M = 128/512/2048). Перед измерениями для каждой конфигурации подбирается
+тайлинг (отдельная фаза, все кандидаты — в `autotune_int4_gemm.csv`),
+затем замеряются через CUDA events с прогревом: `gemm_kernel_only`
+(BF16 `x@W.T` против INT4 fused), `full_op_bias` (`F.linear` против
+INT4 с bias-эпилогом — он добавлен в кернел этапом 4, bias синтетический,
+целевые слои Llama без bias), диагностический `reference_path` и
+`weight_prep` (квантизация + упаковка, в latency GEMM не входит).
+Артефакты: `results/gemm/int4_gemm_bench.csv` (median/mean/std/p95,
+TFLOP/s по формуле 2·M·N·K/t, rows/s, speedup, байты весов и коэффициент
+сжатия, пики VRAM), `int4_gemm_bench_raw.json` (сырые времена и мета:
+commit, версии, clock/power, seed, тайлинг), `latency.png`, `speedup.png`,
+снимок clock/power ограничений GPU в
+`results/environment/environment_stage4.txt` (значения частот записаны
+до начала benchmark; динамика частот во время измерений не
+логировалась). Замеры идут на текущем CUDA-устройстве
+(`--device cuda:N` переключает его).
+Итог: INT4 пока медленнее cuBLAS BF16 на всех конфигурациях
+(speedup 0,41–0,82, растёт с M) при экономии памяти весов в 3,88 раза —
+анализ в `reports/task_reports/stage_4_report.md`.
 

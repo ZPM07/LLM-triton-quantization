@@ -228,6 +228,45 @@ def test_fp32_diagnostic_reference():
     assert torch.equal(diagnostic, x.to(torch.float32) @ w_fp32.T)
 
 
+def test_bias_epilogue_matches_linear_semantics():
+    """C bias кернел даёт round_bf16(FP32-аккумуляция + bias) — семантика F.linear."""
+    n, k, m = 96, 256, 32
+    scales, packed8, _ = _make_case(n, k)
+    x = _make_x(m, k)
+    generator = torch.Generator(device=DEVICE).manual_seed(5)
+    bias = torch.randn(n, generator=generator, device=DEVICE,
+                       dtype=torch.bfloat16)
+
+    actual = int4_gemm(x, packed8, scales, n, k, bias=bias)
+    weight_bf16 = (unpack_int8(packed8, k).to(torch.float32)
+                   * scales.to(torch.float32).repeat_interleave(GROUP_SIZE,
+                                                                dim=1)
+                   ).to(torch.bfloat16)
+    expected = (x.to(torch.float32) @ weight_bf16.to(torch.float32).T
+                + bias.to(torch.float32)).to(torch.bfloat16)
+
+    assert actual.dtype == torch.bfloat16
+    torch.testing.assert_close(actual.to(torch.float32),
+                               expected.to(torch.float32),
+                               rtol=RTOL, atol=ATOL)
+    # Без bias тот же вызов обязан расходиться сильнее допуска:
+    # тест действительно проверяет прибавление bias, а не совпадает с ним.
+    without = int4_gemm(x, packed8, scales, n, k)
+    assert (without.to(torch.float32) - actual.to(torch.float32)).abs().max(
+    ).item() > ATOL
+
+
+def test_zero_bias_is_bitwise_noop():
+    """FP32-сложение с нулём точно: bias=0 побитово равен вызову без bias."""
+    n, k, m = 64, 128, 16
+    scales, packed8, _ = _make_case(n, k)
+    x = _make_x(m, k)
+    bias = torch.zeros(n, device=DEVICE, dtype=torch.bfloat16)
+
+    assert torch.equal(int4_gemm(x, packed8, scales, n, k, bias=bias),
+                       int4_gemm(x, packed8, scales, n, k))
+
+
 def test_invalid_block_k_rejected():
     scales, packed8, _ = _make_case(64, 128)
     x = _make_x(128, 128)

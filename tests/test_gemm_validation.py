@@ -96,6 +96,24 @@ def test_rejects_bad_scales(scales: torch.Tensor):
         int4_gemm(x, packed, scales, N, K)
 
 
+@pytest.mark.parametrize("bias", [
+    torch.zeros(N + 1, dtype=torch.bfloat16),               # лишний элемент
+    torch.zeros(2, N, dtype=torch.bfloat16),                # не 1-D
+    torch.zeros(N, dtype=torch.float32),                    # dtype != output
+])
+def test_rejects_bad_bias(bias: torch.Tensor):
+    x, packed, scales = _cpu_inputs()
+    with pytest.raises(ValueError, match="bias"):
+        int4_gemm(x, packed, scales, N, K, bias=bias)
+
+
+def test_rejects_noncontiguous_bias():
+    x, packed, scales = _cpu_inputs()
+    with pytest.raises(ValueError, match="bias"):
+        int4_gemm(x, packed, scales, N, K,
+                  bias=torch.zeros(2 * N, dtype=torch.bfloat16)[::2])
+
+
 def test_reference_matches_formula_on_cpu():
     """Reference GEMM на CPU совпадает с ручной формулой без GEMM-аппарата."""
     n, k, m, group = 6, 192, 5, 64
