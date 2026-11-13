@@ -37,8 +37,9 @@ uv run pytest tests                # полные тесты (нужна сво�
 Каркас репозитория развёрнут по техническому заданию. Этап 0 (проверка
 окружения, инспекция модели, BF16 baseline), этап 1 (PyTorch reference
 квантизации), этап 2 (packing/unpacking reference и Triton-кернелы),
-этап 3 (Triton INT4 GEMM с fused dequantization) и этап 4 (GEMM benchmark
-BF16 против INT4 и анализ памяти) выполнены, артефакты в `results/`.
+этап 3 (Triton INT4 GEMM с fused dequantization), этап 4 (GEMM benchmark
+BF16 против INT4 и анализ памяти) и этап 5 (QuantLinear и замена слоёв
+Llama) выполнены, артефакты в `results/`.
 Порядок работ, формат данных, отчётов и критерии приёмки определяет
 технический контракт проекта.
 
@@ -117,4 +118,36 @@ commit, версии, clock/power, seed, тайлинг), `latency.png`, `speedu
 Итог: INT4 пока медленнее cuBLAS BF16 на всех конфигурациях
 (speedup 0,41–0,82, растёт с M) при экономии памяти весов в 3,88 раза —
 анализ в `reports/task_reports/stage_4_report.md`.
+
+## QuantLinear и интеграция с Llama (этап 5)
+
+`int4_llm.layers.quant_linear.QuantLinear` — слой `x @ W^T + b` с весами в
+packed INT4 (буфер `packed_weight` int8 `[N, ceil(K/2)]`, scales FP16
+`[N, ceil(K/G)]`, исходные размеры и bias как у `nn.Linear`).
+`from_linear` квантует веса reference-формулой и упаковывает Triton-кернелом
+на CUDA (на CPU — reference-упаковкой, layout идентичен); full-precision вес
+в объекте не хранится (в debug-режиме — непостоянный buffer
+`original_weight_debug`, вне state_dict). Вход любой размерности `[..., K]`:
+leading-размеры сворачиваются в M, вызывается GEMM, форма восстанавливается.
+На CUDA forward считает Triton-кернел этапа 3/4, на CPU — torch-эталон той же
+семантики (путь тестов, не подмена кернела в замерах). Слой inference-only,
+backward не реализован.
+
+`int4_llm.model.replace_layers.replace_target_linear_layers` заменяет
+целевые Linear (признак `discover_linear_layers`, не имена) и возвращает
+`ReplaceStats` с побайтовым учётом; `int4_llm.model.checkpoint` хранит
+quantized checkpoint (`format_version` + metadata + config + state_dict) и
+загружает его в skeleton-модель из config самого checkpoint — повторной
+квантизации исходной модели нет.
+
+`uv run python scripts/quantize_llama.py` (есть `--smoke`) на
+`unsloth/Llama-3.2-1B-Instruct`: сверка слоя с reference (max|diff| 0,0039
+в допуске 2e-2), forward блока и всей модели без NaN/Inf, замена 112 слоёв
+(пропущен `lm_head`), целевые веса 1 946 157 056 → 501 743 616 байт
+(×3,879), logits до/после на фиксированных промптах
+(`results/quantization/logits_comparison.csv`), послойные ошибки квантизации
+весов (`layer_weight_errors.csv`, mean MAE 0,0022), статистика замены
+(`replacement_stats.json`), checkpoint и загрузка с `HF_HUB_OFFLINE=1` —
+logits загруженной модели побитово совпадают. Сравнение скорости и
+perplexity — этап 6.
 

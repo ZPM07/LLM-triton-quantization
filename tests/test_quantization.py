@@ -168,3 +168,17 @@ def test_compute_quantization_error_zero_and_finite():
     metrics = compute_quantization_error(weight, restored)
     for value in (metrics.mae, metrics.rmse, metrics.max_abs_error):
         assert math.isfinite(value) and value >= 0.0
+
+
+@pytest.mark.gpu
+def test_quantize_reference_cuda_matches_cpu_bitwise():
+    """Квант reference побитово одинаков на CPU и CUDA (regression: деление на
+    python-скаляр на CUDA — умножение на обратную величину, другие ulp)."""
+    weight = (torch.randn(96, 320, generator=torch.Generator().manual_seed(13))
+              * 0.05).to(torch.bfloat16)
+
+    from_cpu = quantize_weight_reference(weight, group_size=128)
+    from_cuda = quantize_weight_reference(weight.to("cuda"), group_size=128)
+
+    assert torch.equal(from_cuda.q.cpu(), from_cpu.q)
+    assert torch.equal(from_cuda.scales.cpu(), from_cpu.scales)

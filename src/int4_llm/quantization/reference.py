@@ -71,7 +71,11 @@ def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
 
     grouped = weight_fp32.reshape(n_rows, num_groups, group_size)
     amax = grouped.abs().amax(dim=-1, keepdim=True)
-    scale_fp32 = torch.where(amax > 0, amax / QMAX, torch.ones_like(amax))
+    # Деление tensor/tensor, а не на python-скаляр: на CUDA скалярное деление
+    # — умножение на обратную величину и даёт другие ulp, чем на CPU; квант
+    # обязан совпадать на обоих устройствах побитово.
+    qmax_tensor = torch.full_like(amax, float(QMAX))
+    scale_fp32 = torch.where(amax > 0, amax / qmax_tensor, torch.ones_like(amax))
 
     quantized = torch.round(grouped / scale_fp32).clamp(QMIN, QMAX)
     scales = scale_fp32.squeeze(-1).to(scale_dtype)
