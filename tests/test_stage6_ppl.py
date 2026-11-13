@@ -9,12 +9,17 @@ import torch
 from torch import nn
 
 from int4_llm.evaluation.perplexity import (PPL_CSV_COLUMNS, build_ppl_row,
-                                            compute_perplexity_sliding)
+                                            compute_perplexity_sliding,
+                                            load_wikitext_test_tokens)
+from int4_llm.paths import CONFIGS_DIR
 
 TOY_VOCAB_SIZE = 16
 TOY_HIDDEN_SIZE = 8
 TOY_TOKENS = 8
 TOY_SEED = 0
+
+# Ревизия хаба Salesforce/wikitext, из которой собраны артефакты этапов 0 и 6.
+DATASET_REVISION = "b08601e04326c79dfdd32d625aee71d232d685c3"
 
 
 # Этап 6: общая сборка CSV-строки PPL для baseline и INT4.
@@ -124,3 +129,36 @@ def test_build_ppl_row_rejects_missing_result_key():
     del result["total_nll"]
     with pytest.raises(ValueError, match="total_nll"):
         build_ppl_row(_ppl_meta(), result)
+
+
+class _FakeTokenizer:
+    def __call__(self, text, **kwargs):
+        return {"input_ids": [torch.tensor([1, 2, 3])]}
+
+
+def test_config_pins_dataset_revision():
+    import yaml
+
+    config = yaml.safe_load(
+        (CONFIGS_DIR / "llama_3_2_1b.yaml").read_text(encoding="utf-8"))
+    assert config["perplexity"]["revision"] == DATASET_REVISION
+
+
+def test_load_wikitext_passes_revision(monkeypatch):
+    import datasets
+
+    captured = {}
+
+    def fake_load_dataset(dataset_id, dataset_config, *, split, revision):
+        captured.update(dataset_id=dataset_id, dataset_config=dataset_config,
+                        split=split, revision=revision)
+        return {"text": ["привет"]}
+
+    monkeypatch.setattr(datasets, "load_dataset", fake_load_dataset)
+    input_ids = load_wikitext_test_tokens(
+        _FakeTokenizer(), "Salesforce/wikitext", "wikitext-2-raw-v1", "test",
+        revision=DATASET_REVISION)
+    assert captured == {"dataset_id": "Salesforce/wikitext",
+                        "dataset_config": "wikitext-2-raw-v1",
+                        "split": "test", "revision": DATASET_REVISION}
+    assert input_ids.tolist() == [1, 2, 3]

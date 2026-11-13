@@ -156,7 +156,8 @@ perplexity — этап 6.
 ## Perplexity WikiText-2 (этап 6)
 
 Методика — `int4_llm.evaluation.perplexity`: склеенный test-сплит
-`Salesforce/wikitext` (config `wikitext-2-raw-v1`, ревизия `b08601e04326c7…`)
+`Salesforce/wikitext` (config `wikitext-2-raw-v1`, ревизия
+`b08601e04326c7…` запинена в конфиге и передаётся в `load_dataset`)
 токенизируется модельным токенизатором, обрабатывается окнами длины 1024 со
 сдвигом 512 (зафиксировано в `configs/llama_3_2_1b.yaml`); каждый токен,
 кроме первого, засчитывается ровно в одном окне с наибольшим контекстом,

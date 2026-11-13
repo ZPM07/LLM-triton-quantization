@@ -24,6 +24,7 @@ perplexity:
   dataset: Salesforce/wikitext
   dataset_config: wikitext-2-raw-v1
   split: test
+  revision: b08601e04326c79dfdd32d625aee71d232d685c3  # пин версии хаба (этап 6)
   sequence_length: 1024         # зафиксировано на этапе 6: окна 1024,
   stride: 512                   # stride 512, каждый токен засчитан ровно один раз
 

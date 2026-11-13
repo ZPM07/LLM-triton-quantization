@@ -95,11 +95,14 @@ def build_ppl_row(meta: Mapping[str, object],
 
 
 def load_wikitext_test_tokens(tokenizer, dataset_id: str,
-                              dataset_config: str, split: str) -> torch.Tensor:
+                              dataset_config: str, split: str,
+                              revision: str | None = None) -> torch.Tensor:
     """Возвращает 1D input_ids всего сплита: тексты склеиваются '\\n\\n', без спецтокенов."""
     from datasets import load_dataset
 
-    dataset = load_dataset(dataset_id, dataset_config, split=split)
+    # revision пинит версию хаба — воспроизводимость на машине без кэша.
+    dataset = load_dataset(dataset_id, dataset_config, split=split,
+                           revision=revision)
     text = "\n\n".join(dataset["text"])
     encoded = tokenizer(text, add_special_tokens=False, return_tensors="pt")
     return encoded["input_ids"][0]

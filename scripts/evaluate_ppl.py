@@ -81,7 +81,8 @@ def main():
 
     input_ids = load_wikitext_test_tokens(
         tokenizer, perplexity_config["dataset"],
-        perplexity_config["dataset_config"], perplexity_config["split"])
+        perplexity_config["dataset_config"], perplexity_config["split"],
+        revision=perplexity_config["revision"])
     print(f"Токенов в сплите: {input_ids.numel()}")
 
     result = compute_perplexity_sliding(
