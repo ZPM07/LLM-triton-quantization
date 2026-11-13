@@ -1,7 +1,8 @@
-"""Графики этапа 4: latency BF16 против INT4 и speedup (критерий приёмки ТЗ).
+"""Графики проекта из сохранённых строк измерений (ТЗ §9.3).
 
-Строятся из строк агрегированного benchmark-CSV; GEMM-only и полная операция
-с bias показываются отдельными группами.
+Latency и speedup (этап 4) — из строк агрегированного benchmark-CSV,
+GEMM-only и полная операция с bias отдельными группами; память весов и
+сравнение PPL (этап 7) — из тех же CSV через scripts/make_plots.py.
 """
 
 import matplotlib
@@ -78,4 +79,68 @@ def plot_latency_speedup(rows: list, latency_path, speedup_path) -> None:
     axes.legend()
     figure.tight_layout()
     figure.savefig(speedup_path, dpi=150)
+    plt.close(figure)
+
+
+def _weight_memory_pairs(rows: list) -> list:
+    """(имя слоя, байты BF16, байты квантованных весов) по int4-строкам бенчмарка.
+
+    Строки дедуплицируются по слою (замеров несколько по M); слои без
+    заполненных байт квантования пропускаются.
+    """
+    pairs, seen = [], set()
+    for row in rows:
+        if row["method"] != METHOD_INT4_FUSED:
+            continue
+        name = row["layer_name"].rsplit(".", maxsplit=1)[-1]
+        if name in seen or not row["total_quantized_bytes"]:
+            continue
+        seen.add(name)
+        pairs.append((name, int(row["weight_bytes"]),
+                      int(row["total_quantized_bytes"])))
+    return pairs
+
+
+def plot_weight_memory(rows: list, out_path) -> None:
+    """Бары памяти весов BF16 против квантованных INT4 по замеренным слоям."""
+    pairs = _weight_memory_pairs(rows)
+    labels = [name for name, _, _ in pairs]
+    x = range(len(pairs))
+    width = 0.38
+
+    figure, axes = plt.subplots(figsize=(max(6, 1.8 * len(pairs)), 4.5))
+    axes.bar([i - width / 2 for i in x],
+             [bf16 / 2**20 for _, bf16, _ in pairs], width, label="BF16")
+    axes.bar([i + width / 2 for i in x],
+             [quant / 2**20 for _, _, quant in pairs], width, label="INT4+scale")
+    for i, (_, bf16, quant) in enumerate(pairs):
+        axes.annotate(f"×{bf16 / quant:.2f}", (i + width / 2, quant / 2**20),
+                      ha="center", va="bottom", fontsize=8)
+    axes.set_ylabel("МБ")
+    axes.set_yscale("log")
+    axes.set_title("Память весов: BF16 против INT4+scale (замеренные слои)")
+    axes.set_xticks(list(x), labels, fontsize=8)
+    axes.legend()
+    figure.tight_layout()
+    figure.savefig(out_path, dpi=150)
+    plt.close(figure)
+
+
+def plot_ppl_comparison(perplexities: list, out_path) -> None:
+    """Бары baseline и INT4 perplexity с дельтой; perplexities — [(метка, PPL)]."""
+    labels = [label for label, _ in perplexities]
+    values = [value for _, value in perplexities]
+
+    figure, axes = plt.subplots(figsize=(5.5, 4.5))
+    bars = axes.bar(labels, values, 0.5)
+    for bar, value in zip(bars, values):
+        axes.annotate(f"{value:.4f}", (bar.get_x() + bar.get_width() / 2, value),
+                      ha="center", va="bottom", fontsize=9)
+    if len(values) == 2 and values[0]:
+        delta = (values[1] - values[0]) / values[0] * 100
+        axes.set_title(f"WikiText-2 PPL: Δ {values[1] - values[0]:+.4f} "
+                       f"({delta:+.1f}%)")
+    axes.set_ylabel("perplexity")
+    figure.tight_layout()
+    figure.savefig(out_path, dpi=150)
     plt.close(figure)

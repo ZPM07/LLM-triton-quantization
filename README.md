@@ -9,6 +9,23 @@ packed INT4, извлекает nibble со sign extension, применяет �
 `unsloth/Llama-3.2-1B-Instruct`; сравниваются latency, память и perplexity
 на WikiText-2 с BF16 baseline.
 
+## Схема
+
+```text
+квантизация (эталон FP32)          упаковка                       GEMM (Triton)
+W [N,K] BF16          scales FP16  2 INT4 -> 1 INT8-байт          x [M,K] BF16
+  | группы по 128 вдоль K  ->      (чётный индекс - младший       packed_w int8 [N,K/2]
+  | s = amax/7 (FP32->FP16)         nibble); 8 INT4 -> 1          scales [N,K/128]
+  v                                INT32-слово                      |
+Q = clip(round(W/s),-8,7)   +      Q int4 -> packed  ----------------+ кернел: unpack
+int8 [-8,7]                         (row-major, хвост - нули)          +sign-ext, *scale,
+                                                                        BF16, tl.dot FP32-acc
+                                                                        -> y [M,N]
+```
+
+Готовый слой: `QuantLinear` хранит packed-веса и scales, forward считает
+Triton-кернелом; замена слоёв модели — `replace_target_linear_layers`.
+
 ## Установка
 
 ```bash
@@ -18,12 +35,50 @@ uv sync
 Python 3.12, менеджер — uv. Требуется NVIDIA GPU (CUDA) для кернелов,
 интеграции и бенчмарков; reference-квантизация и packing работают на CPU.
 
+## Аппаратное и программное окружение
+
+Замеры выполнены на: 2x NVIDIA GeForce RTX 4090 24 ГБ (драйвер 580.105.08),
+Python 3.12, torch 2.15.0+cu132, triton 3.9.0, CUDA из wheels torch.
+Снимки окружения ключевых прогонов — `results/environment/`
+(+ `environment_stage4.txt` с clock/power перед бенчмарком); в CSV
+бенчмарков — git commit и версии torch/triton замера, в PPL и
+квантизационных CSV — git commit.
+
+## Модель и датасет
+
+Модель `unsloth/Llama-3.2-1B-Instruct` и датасет `Salesforce/wikitext`
+(конфиг `wikitext-2-raw-v1`, test, ревизия хаба запинена в конфиге)
+кешируются в `models/hf` — скрипты выставляют `HF_HOME` автоматически,
+повторные прогоны работают офлайн (`HF_HUB_OFFLINE=1`). Ключевые параметры
+эксперимента — в `configs/llama_3_2_1b.yaml`.
+
 ## Тесты
 
 ```bash
 uv run pytest tests -m "not gpu"   # CPU-тесты
 uv run pytest tests                # полные тесты (нужна свободная GPU)
 ```
+
+## Прогон экспериментов
+
+```bash
+uv run python scripts/run_experiments.py            # весь пайплайн этапов 0-6
+uv run python scripts/run_experiments.py --smoke    # укороченные режимы, артефакты не пишет
+
+uv run python scripts/inspect_model.py              # инспекция Linear-слоёв
+uv run python scripts/benchmark_gemm.py             # baseline BF16 GEMM
+uv run python scripts/benchmark_int4_gemm.py        # INT4-бенчмарк + latency/speedup
+uv run python scripts/quantize_llama.py             # замена слоёв + checkpoint
+uv run python scripts/evaluate_ppl.py --model baseline
+uv run python scripts/evaluate_ppl.py --model int4
+uv run python scripts/make_plots.py                 # графики ТЗ из сохранённых CSV
+```
+
+Тяжёлые прогоны — только на свободной GPU (`nvidia-smi
+--query-compute-apps` пуст). В `--smoke` шаги идут укороченными режимами
+(`--smoke` / `--max-batches 2`) и не пишут артефакты в `results/`; инспекция модели и итоговые
+графики в smoke пропускаются (артефакт `results/model_layers.csv` уже в
+репозитории).
 
 ## Квантизуемые слои
 
@@ -34,15 +89,32 @@ uv run pytest tests                # полные тесты (нужна сво�
 
 ## Состояние
 
-Каркас репозитория развёрнут по техническому заданию. Этап 0 (проверка
-окружения, инспекция модели, BF16 baseline), этап 1 (PyTorch reference
-квантизации), этап 2 (packing/unpacking reference и Triton-кернелы),
-этап 3 (Triton INT4 GEMM с fused dequantization), этап 4 (GEMM benchmark
-BF16 против INT4 и анализ памяти), этап 5 (QuantLinear и замена слоёв
-Llama) и этап 6 (perplexity baseline против INT4 на WikiText-2)
-выполнены, артефакты в `results/`.
-Порядок работ, формат данных, отчётов и критерии приёмки определяет
-технический контракт проекта.
+Все этапы технического задания (0-7) выполнены: окружение и baseline,
+reference-квантизация, packing, Triton INT4 GEMM, бенчмарк и память,
+QuantLinear и замена слоёв Llama, perplexity baseline против INT4,
+финальная документация (этот README, графики из CSV, презентация
+`docs/presentation.html`). Артефакты измерений — `results/`, отчёты по
+этапам — `reports/task_reports/stage_<N>_report.md`, порядок работ и
+критерии приёмки — `docs/PLAN.md`.
+
+## Сводка результатов
+
+| Метрика | BF16 | INT4 (G128) | Изменение |
+|---|---|---|---|
+| Latency GEMM (слои Llama, M=128/512/2048) | cuBLAS | Triton fused | INT4 медленнее: speedup 0,41-0,82, растёт с M |
+| Память целевых слоёв весов | 1 946 157 056 Б | 501 743 616 Б | сжатие x3,88 |
+| PPL WikiText-2 (test, 289 075 токенов) | 12,517427 | 16,248415 | +3,730988 (+29,8%) |
+| Пик VRAM при оценке PPL | 3,79 ГБ | 2,34 ГБ | -38,1% |
+
+Графики (генерируются скриптами из CSV, не вручную): `latency.png` и
+`speedup.png` — этап 4 (`benchmark_int4_gemm.py`), `weight_memory.png` и
+`ppl_comparison.png` — `scripts/make_plots.py`.
+
+Ограничения методики: GEMM — fused dequantization + BF16 `tl.dot` с
+FP32-аккумуляцией, а не native INT4 Tensor Core GEMM (фиксация ТЗ);
+квантизация — RTN без компенсации ошибок; PPL Instruct-модели на
+WikiText-2 — внутренний ориентир методики сравнения, а не абсолютная
+мера качества модели; `lm_head`, эмбеддинги и нормы остаются в BF16.
 
 ## Reference-квантизация (этап 1)
 
@@ -150,7 +222,7 @@ quantized checkpoint (`format_version` + metadata + config + state_dict) и
 весов (`layer_weight_errors.csv`, mean MAE 0,0022), статистика замены
 (`replacement_stats.json`), checkpoint и загрузка с `HF_HUB_OFFLINE=1` —
 logits загруженной модели побитово совпадают. Сравнение скорости и
-perplexity — этап 6.
+perplexity — этап 6 (ниже).
 
 
 ## Perplexity WikiText-2 (этап 6)
@@ -176,3 +248,19 @@ Triton-упаковкой, этап 2), GEMM на GPU считается Triton-
 Итог (289 075 засчитанных токенов): baseline PPL 12,517427 — побитово
 совпал с этапом 0 (методика детерминирована); INT4 PPL 16,248415,
 Δ +3,730988 (+29,8%), NLL +10,3%; пик памяти GPU 3,79 → 2,34 ГБ (−38,1%).
+
+## Известные проблемы
+
+- Triton INT4 GEMM медленнее cuBLAS BF16 на всех замеренных формах
+  (speedup 0,41-0,82): выгода INT4 в этом design point — память, а не
+  скорость; ускорение требует native INT4/иных приёмов за рамками ТЗ.
+- Рост PPL +29,8% — следствие RTN-квантизации без коррекции ошибок
+  (AWQ/GPTQ-класс подходов вне объёма ТЗ).
+- `QuantLinear` inference-only: backward не реализован, обучение с
+  квантизованными весами не поддерживается.
+- `mypy` в проект не настроен (отчёты этапов помечают проверку BLOCKED);
+  `ruff format --check` не является гейтом — drifted-форматирование
+  предсуществует и в HEAD.
+- Динамика частот/питания GPU во время бенчмарка не логировалась;
+  зафиксированы только значения до начала замеров
+  (`results/environment/environment_stage4.txt`).

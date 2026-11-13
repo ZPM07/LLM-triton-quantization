@@ -159,7 +159,8 @@ def target_bytes_from_inventory() -> int:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--smoke", action="store_true",
-                        help="один промпт вместо трёх (состав шагов тот же)")
+                        help="один промпт вместо трёх, артефакты в results/ "
+                             "не писать (состав шагов тот же)")
     args = parser.parse_args()
 
     import yaml
@@ -196,15 +197,17 @@ def main() -> None:
         raise RuntimeError(
             "В модели нет целевых nn.Linear (Linear внутри ModuleList) — "
             "квантовать нечего")
-    errors_path = QUANTIZATION_RESULTS_DIR / "layer_weight_errors.csv"
-    with open(errors_path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=WEIGHT_ERRORS_CSV_COLUMNS)
-        writer.writeheader()
-        writer.writerows(error_rows)
     worst = max(error_rows, key=lambda row: row["max_abs_error"])
     print(f"Ошибки квантизации весов: слоёв {len(error_rows)}, "
-          f"max max_abs_error {worst['max_abs_error']:.5f} ({worst['layer_name']}); "
-          f"сохранено: {errors_path}")
+          f"max max_abs_error {worst['max_abs_error']:.5f} ({worst['layer_name']})")
+    if not args.smoke:
+        errors_path = QUANTIZATION_RESULTS_DIR / "layer_weight_errors.csv"
+        with open(errors_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(
+                handle, fieldnames=WEIGHT_ERRORS_CSV_COLUMNS)
+            writer.writeheader()
+            writer.writerows(error_rows)
+        print(f"Сохранено: {errors_path}")
 
     # 5. Программная замена и учёт байт.
     stats = replace_target_linear_layers(model, group_size=GROUP_SIZE)
@@ -235,16 +238,17 @@ def main() -> None:
                             "git_commit": get_git_commit(),
                             "model_id": model_id, "group_size": GROUP_SIZE,
                             "prompt_id": index, **metrics})
-    logits_path = QUANTIZATION_RESULTS_DIR / "logits_comparison.csv"
-    with open(logits_path, "w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=LOGITS_CSV_COLUMNS)
-        writer.writeheader()
-        writer.writerows(logits_rows)
     for row in logits_rows:
         print(f"Промпт {row['prompt_id']}: max|Δlogits| {row['max_abs_diff']:.4f}, "
               f"top-1 совпадений {row['top1_agreement']:.3f}, "
               f"KL {row['mean_kl_baseline_vs_quant']:.5f}")
-    print(f"Сравнение logits сохранено: {logits_path}")
+    if not args.smoke:
+        logits_path = QUANTIZATION_RESULTS_DIR / "logits_comparison.csv"
+        with open(logits_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=LOGITS_CSV_COLUMNS)
+            writer.writeheader()
+            writer.writerows(logits_rows)
+        print(f"Сравнение logits сохранено: {logits_path}")
 
     # 7. Сохранение quantized checkpoint.
     checkpoint_path = save_quantized_model(
@@ -274,8 +278,7 @@ def main() -> None:
     print("Загрузка checkpoint офлайн: logits побитово совпали — "
           "повторной квантизации нет")
 
-    stats_path = QUANTIZATION_RESULTS_DIR / "replacement_stats.json"
-    stats_path.write_text(json.dumps({
+    stats_json = json.dumps({
         "timestamp": timestamp,
         "git_commit": get_git_commit(),
         "model_id": model_id,
@@ -290,8 +293,14 @@ def main() -> None:
             checkpoint_path.parents[2])),
         "checkpoint_bytes": checkpoint_path.stat().st_size,
         "checkpoint_logits_bitwise_equal": True,
-    }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"Статистика замены: {stats_path}")
+    }, ensure_ascii=False, indent=2) + "\n"
+    if args.smoke:
+        print("SMOKE: артефакты в results/ не записаны "
+              "(checkpoint в models/ записан)")
+    else:
+        stats_path = QUANTIZATION_RESULTS_DIR / "replacement_stats.json"
+        stats_path.write_text(stats_json, encoding="utf-8")
+        print(f"Статистика замены: {stats_path}")
 
 
 if __name__ == "__main__":
