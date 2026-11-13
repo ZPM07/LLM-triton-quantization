@@ -1,2 +1,2 @@
 timestamp,git_commit,model_id,dataset,dataset_config,split,tokenizer_id,sequence_length,stride,weight_dtype,quant_method,group_size,quantized_layers,total_nll,total_tokens,perplexity,evaluation_time_seconds,peak_gpu_memory_bytes
-2026-11-07T14:41:38.258713+00:00,a391d74-dirty,unsloth/Llama-3.2-1B-Instruct,Salesforce/wikitext,wikitext-2-raw-v1,test,unsloth/Llama-3.2-1B-Instruct,1024,512,bfloat16,none,,none,730527.744263,289075,12.517427,12.622,3788125184
+2026-11-13T08:36:14.975300+00:00,e0cdc88-dirty,unsloth/Llama-3.2-1B-Instruct,Salesforce/wikitext,wikitext-2-raw-v1,test,unsloth/Llama-3.2-1B-Instruct,1024,512,bfloat16,none,,none,730527.744263,289075,12.517427,12.679,3788125184

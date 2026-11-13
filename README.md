@@ -38,8 +38,9 @@ uv run pytest tests                # полные тесты (нужна сво�
 окружения, инспекция модели, BF16 baseline), этап 1 (PyTorch reference
 квантизации), этап 2 (packing/unpacking reference и Triton-кернелы),
 этап 3 (Triton INT4 GEMM с fused dequantization), этап 4 (GEMM benchmark
-BF16 против INT4 и анализ памяти) и этап 5 (QuantLinear и замена слоёв
-Llama) выполнены, артефакты в `results/`.
+BF16 против INT4 и анализ памяти), этап 5 (QuantLinear и замена слоёв
+Llama) и этап 6 (perplexity baseline против INT4 на WikiText-2)
+выполнены, артефакты в `results/`.
 Порядок работ, формат данных, отчётов и критерии приёмки определяет
 технический контракт проекта.
 
@@ -151,3 +152,26 @@ quantized checkpoint (`format_version` + metadata + config + state_dict) и
 logits загруженной модели побитово совпадают. Сравнение скорости и
 perplexity — этап 6.
 
+
+## Perplexity WikiText-2 (этап 6)
+
+Методика — `int4_llm.evaluation.perplexity`: склеенный test-сплит
+`Salesforce/wikitext` (config `wikitext-2-raw-v1`, ревизия `b08601e04326c7…`)
+токенизируется модельным токенизатором, обрабатывается окнами длины 1024 со
+сдвигом 512 (зафиксировано в `configs/llama_3_2_1b.yaml`); каждый токен,
+кроме первого, засчитывается ровно в одном окне с наибольшим контекстом,
+NLL накапливается в FP32, `PPL = exp(NLL / засчитанных токенов)`, оценка под
+`inference_mode`.
+
+`uv run python scripts/evaluate_ppl.py --model baseline|int4`
+(smoke — `--max-batches 2`, CSV не пишет). baseline — BF16-эталон;
+int4 — та же модель, все 112 Linear decoder-блоков заменены на QuantLinear
+(`lm_head`, эмбеддинги и нормы остались в BF16), активации BF16. Квантизация
+и упаковка при сборке — reference-путём на CPU (layout побитово совпадает с
+Triton-упаковкой, этап 2), GEMM на GPU считается Triton-кернелом. Оба прогона идут через один код (`compute_perplexity_sliding`,
+`build_ppl_row`) и отличаются только метаданными строки CSV
+(`results/perplexity/baseline_ppl.csv`, `int4_ppl.csv`).
+
+Итог (289 075 засчитанных токенов): baseline PPL 12,517427 — побитово
+совпал с этапом 0 (методика детерминирована); INT4 PPL 16,248415,
+Δ +3,730988 (+29,8%), NLL +10,3%; пик памяти GPU 3,79 → 2,34 ГБ (−38,1%).
