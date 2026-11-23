@@ -105,6 +105,7 @@ code { font-family: var(--font-text); }
         <ul>
           <li>Квантизация весов в <b>signed INT4</b>: симметричная, per-group, группа 128 вдоль K</li>
           <li>Упаковка: 2 INT4 → INT8-байт, 8 INT4 → INT32-слово</li>
+          <li><b>Triton-кернел квантизации</b>: побитово совпадает с PyTorch reference (деление <code>div.rn.f32</code>, округление <code>rint</code>), сверен на всех 112 слоях модели</li>
           <li><b>Triton-кернел GEMM</b>: BF16-активации × веса, восстановленные из packed INT4 внутри кернела</li>
           <li>Интеграция в линейные слои Llama-3.2-1B и честное сравнение: latency, память, perplexity</li>
         </ul>
@@ -267,7 +268,7 @@ code { font-family: var(--font-text); }
           <li>Одна команда: <code>uv run python scripts/run_experiments.py</code> (есть <code>--smoke</code>)</li>
           <li>Модель, датасет (ревизия), seq_len, stride, group size — только из <code>configs/llama_3_2_1b.yaml</code></li>
           <li>Кэш HF в <code>models/hf</code>, офлайн-повторы</li>
-          <li>437 тестов (295 CPU + 142 GPU), ruff; отчёты 8 этапов с критериями приёмки</li>
+          <li>464 теста (295 CPU + 169 GPU), ruff; отчёты 8 этапов с критериями приёмки</li>
         </ul>
       </div>
       <div class="card">
