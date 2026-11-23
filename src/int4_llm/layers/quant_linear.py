@@ -21,6 +21,7 @@ from torch import nn
 
 from int4_llm.kernels.int4_gemm import int4_gemm, int4_gemm_reference
 from int4_llm.kernels.pack import pack_int8_triton
+from int4_llm.kernels.quantize import quantize_weight_triton
 from int4_llm.quantization.pack import pack_int8
 from int4_llm.quantization.reference import quantize_weight_reference
 
@@ -75,8 +76,9 @@ class QuantLinear(nn.Module):
                     tiling: dict | None = None) -> "QuantLinear":
         """Квантует и упаковывает веса ``nn.Linear`` в QuantLinear.
 
-        На CUDA упаковка идёт Triton-кернелом этапа 2, на CPU — reference
-        (layout идентичен, проверен этапом 2). Исходные веса в объект не
+        На CUDA квантизация идёт Triton-кернелом, упаковка — Triton-кернелом
+        этапа 2; на CPU оба шага — reference (побитовая идентичность путей —
+        паритет-тесты кернелов). Исходные веса в объект не
         попадают; при ``debug_keep_original`` сохраняются непостоянным
         buffer'ом ``original_weight_debug`` (вне state_dict/checkpoint).
         ``tiling`` — параметры тайлинга Triton-кернела (см. __init__).
@@ -94,10 +96,14 @@ class QuantLinear(nn.Module):
         layer = cls(linear.in_features, linear.out_features,
                     group_size=group_size, bias=linear.bias is not None,
                     dtype=weight.dtype, device=weight.device, tiling=tiling)
-        quantized = quantize_weight_reference(weight, group_size=group_size)
-        pack = pack_int8_triton if weight.is_cuda else pack_int8
-        layer.packed_weight.copy_(pack(quantized.q))
-        layer.scales.copy_(quantized.scales)
+        if weight.is_cuda:
+            q, scales = quantize_weight_triton(weight, group_size=group_size)
+            layer.packed_weight.copy_(pack_int8_triton(q))
+            layer.scales.copy_(scales)
+        else:
+            quantized = quantize_weight_reference(weight, group_size=group_size)
+            layer.packed_weight.copy_(pack_int8(quantized.q))
+            layer.scales.copy_(quantized.scales)
         if linear.bias is not None:
             layer.bias.copy_(linear.bias.detach())
         if debug_keep_original:

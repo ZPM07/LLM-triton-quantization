@@ -25,13 +25,14 @@ from int4_llm.model.checkpoint import (load_quantized_model_from_config,
 from int4_llm.model.inspect import discover_linear_layers
 from int4_llm.model.replace_layers import replace_target_linear_layers
 from int4_llm.paths import (CONFIGS_DIR, HF_HOME_DIR, QUANTIZATION_RESULTS_DIR,
-                            QUANTIZED_MODELS_DIR, RESULTS_DIR)
+                            QUANTIZED_CHECKPOINT_NAME, QUANTIZED_MODELS_DIR,
+                            RESULTS_DIR)
 from int4_llm.quantization.reference import (compute_quantization_error,
                                              dequantize_weight_reference,
                                              quantize_weight_reference)
 
 CONFIG_PATH = CONFIGS_DIR / "llama_3_2_1b.yaml"
-CHECKPOINT_NAME = "llama_3_2_1b_int4_g128.pt"
+CHECKPOINT_NAME = QUANTIZED_CHECKPOINT_NAME
 GROUP_SIZE = 128
 TOL = {"rtol": 0.02, "atol": 0.02}
 

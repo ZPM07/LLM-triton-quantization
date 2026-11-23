@@ -125,6 +125,14 @@ WikiText-2 — внутренний ориентир методики сравн
 формула не порождает значение `-8`, хотя формат хранения signed INT4
 его допускает.
 
+Та же формула реализована Triton-кернелом
+(`int4_llm.kernels.quantize.quantize_weight_triton`): он побитово
+совпадает с reference (деление `div.rn.f32`, округление `rint`,
+fp32→fp16 приведение scales — средствами PyTorch) и используется
+в CUDA-пути `QuantLinear.from_linear`; побитовый паритет проверен на
+всех 112 слоях модели сверкой хешей с checkpoint этапа 5
+(`scripts/verify_quantize_parity.py`).
+
 ## Упаковка INT4 (этап 2)
 
 Nibble элемента: `u = Q & 0xF` (two's complement). Единый layout для
@@ -197,8 +205,9 @@ commit, версии, clock/power, seed, тайлинг), `latency.png`, `speedu
 `int4_llm.layers.quant_linear.QuantLinear` — слой `x @ W^T + b` с весами в
 packed INT4 (буфер `packed_weight` int8 `[N, ceil(K/2)]`, scales FP16
 `[N, ceil(K/G)]`, исходные размеры и bias как у `nn.Linear`).
-`from_linear` квантует веса reference-формулой и упаковывает Triton-кернелом
-на CUDA (на CPU — reference-упаковкой, layout идентичен); full-precision вес
+`from_linear` на CUDA квантует и упаковывает веса Triton-кернелами (квантизация
+побитово идентична reference-формуле); на CPU оба шага идут reference-путём
+(layout идентичен); full-precision вес
 в объекте не хранится (в debug-режиме — непостоянный buffer
 `original_weight_debug`, вне state_dict). Вход любой размерности `[..., K]`:
 leading-размеры сворачиваются в M, вызывается GEMM, форма восстанавливается.

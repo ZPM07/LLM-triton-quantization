@@ -45,10 +45,8 @@ class QuantizationErrorMetrics:
     max_abs_error: float
 
 
-def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
-                              scale_dtype: torch.dtype = DEFAULT_SCALE_STORE_DTYPE,
-                              ) -> QuantizedWeightReference:
-    """Квантует 2D матрицу весов [N, K] симметрично per-group вдоль K."""
+def validate_weight_matrix(weight: torch.Tensor, group_size: int) -> None:
+    """Общая валидация входа квантизации: contract единый для reference и кернела."""
     if weight.ndim != 2:
         error = f"Ожидается 2D матрица весов, получена форма {tuple(weight.shape)}"
         logger.error(error)
@@ -61,6 +59,13 @@ def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
         error = f"Ожидаются веса с плавающей точкой, получен dtype {weight.dtype}"
         logger.error(error)
         raise ValueError(error)
+
+
+def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
+                              scale_dtype: torch.dtype = DEFAULT_SCALE_STORE_DTYPE,
+                              ) -> QuantizedWeightReference:
+    """Квантует 2D матрицу весов [N, K] симметрично per-group вдоль K."""
+    validate_weight_matrix(weight, group_size)
 
     n_rows, k_cols = weight.shape
     num_groups = ceil(k_cols / group_size)
