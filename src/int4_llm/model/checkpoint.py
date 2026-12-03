@@ -1,4 +1,4 @@
-"""Сохранение/загрузка quantized checkpoint (этап 5, задача 6).
+"""Сохранение/загрузка quantized checkpoint.
 
 Checkpoint — torch-архив ``{format_version, metadata, config_dict,
 state_dict}`` с payload из plain-типов (dict/list/str/int/tensor), поэтому

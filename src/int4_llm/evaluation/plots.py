@@ -1,8 +1,8 @@
-"""Графики проекта из сохранённых строк измерений (ТЗ §9.3).
+"""Графики проекта из сохранённых строк измерений.
 
-Latency и speedup (этап 4) — из строк агрегированного benchmark-CSV,
+Latency и speedup — из строк агрегированного benchmark-CSV,
 GEMM-only и полная операция с bias отдельными группами; память весов и
-сравнение PPL (этап 7) — из тех же CSV через scripts/make_plots.py.
+сравнение PPL — из тех же CSV через scripts/make_plots.py.
 """
 
 import matplotlib
@@ -62,7 +62,7 @@ def plot_latency_speedup(rows: list, latency_path, speedup_path) -> None:
              width, label="INT4 fused")
     axes.set_yscale("log")
     axes.set_ylabel("median latency, мс")
-    axes.set_title("Этап 4: latency GEMM (BF16 против INT4 fused)")
+    axes.set_title("Latency GEMM (BF16 против INT4 fused)")
     axes.set_xticks(list(x), labels, fontsize=7)
     axes.legend()
     figure.tight_layout()
@@ -74,7 +74,7 @@ def plot_latency_speedup(rows: list, latency_path, speedup_path) -> None:
     axes.axhline(1.0, color="black", linewidth=1, linestyle="--",
                  label="parity (speedup = 1)")
     axes.set_ylabel("speedup (BF16 latency / INT4 latency)")
-    axes.set_title("Этап 4: ускорение INT4 относительно BF16")
+    axes.set_title("Ускорение INT4 относительно BF16")
     axes.set_xticks(list(x), labels, fontsize=7)
     axes.legend()
     figure.tight_layout()

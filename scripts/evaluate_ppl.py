@@ -1,7 +1,7 @@
 """Оценка perplexity на WikiText-2 (test split) методом скользящих окон.
 
 Режимы: --model baseline — BF16 эталон; --model int4 — та же модель, у которой
-все Linear decoder-блоков заменены на INT4 QuantLinear (замена этапа 5).
+все Linear decoder-блоков заменены на INT4 QuantLinear.
 Методика (int4_llm.evaluation.perplexity) и параметры seq_len/stride из
 configs/llama_3_2_1b.yaml идентичны в обоих режимах. Артефакты:
 results/perplexity/baseline_ppl.csv / int4_ppl.csv (колонки зафиксированы

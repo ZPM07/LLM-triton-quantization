@@ -1,6 +1,6 @@
-"""Этап 4: честное сравнение BF16 и INT4 GEMM на формах слоёв Llama-3.2-1B.
+"""Честное сравнение BF16 и INT4 GEMM на формах слоёв Llama-3.2-1B.
 
-Фазы (ТЗ §этап 4): autotune тайлинга отдельно от измерений ->
+Фазы: autotune тайлинга отдельно от измерений ->
 gemm_kernel_only (BF16 x@W.T против INT4 fused) -> full_op_bias (F.linear
 против INT4 с bias-эпилогом; bias синтетический, целевые слои Llama без bias)
 -> reference_path (диагностический PyTorch-путь) -> weight_prep (квантизация
@@ -85,7 +85,7 @@ def load_target_shapes() -> dict:
 
 def run_benchmark(*, smoke: bool, warmup_iters: int, measurement_iters: int,
                   device: str) -> dict:
-    """Полный прогон этапа 4; возвращает данные артефактов (smoke — без записи).
+    """Полный прогон сравнения; возвращает данные артефактов (smoke — без записи).
 
     Делает ``device`` текущим CUDA-устройством: CUDA events пишутся в текущий
     поток, поэтому без смены устройства замеры на cuda:N (N != 0) тихо
@@ -93,7 +93,7 @@ def run_benchmark(*, smoke: bool, warmup_iters: int, measurement_iters: int,
     """
     requested = torch.device(device)
     if requested.type != "cuda":
-        message = f"Этап 4 требует CUDA-устройство, получен {device}"
+        message = f"Сравнение требует CUDA-устройство, получен {device}"
         logger.error(message)
         raise ValueError(message)
     if requested.index is not None:

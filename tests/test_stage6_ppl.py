@@ -1,4 +1,4 @@
-"""Тесты этапа 6: сборка CSV-строки perplexity и её связь с расчётом NLL."""
+"""Тесты сборки CSV-строки perplexity и её связь с расчётом NLL."""
 
 import math
 from datetime import datetime
@@ -18,11 +18,11 @@ TOY_HIDDEN_SIZE = 8
 TOY_TOKENS = 8
 TOY_SEED = 0
 
-# Ревизия хаба Salesforce/wikitext, из которой собраны артефакты этапов 0 и 6.
+# Ревизия хаба Salesforce/wikitext, из которой собраны артефакты.
 DATASET_REVISION = "b08601e04326c79dfdd32d625aee71d232d685c3"
 
 
-# Этап 6: общая сборка CSV-строки PPL для baseline и INT4.
+# Общая сборка CSV-строки PPL для baseline и INT4.
 
 
 def _ppl_meta(**overrides):

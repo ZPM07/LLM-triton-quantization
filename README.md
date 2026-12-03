@@ -137,12 +137,11 @@ uv run --locked python scripts/run_experiments.py
 Скрипт PPL собирает обе версии из исходной BF16-модели. В варианте INT4
 веса подготавливаются эталоном на CPU, а GEMM выполняется Triton на GPU.
 Побитовый паритет CUDA-подготовки с эталоном проверен на всех 112 слоях.
-[Отчёт по кернелу квантизации](reports/task_reports/triton_quantize_kernel_report.md).
 
 В сохранённых CSV встречается суффикс `-dirty`: замеры записаны в момент,
 когда рабочее дерево содержало незакоммиченные изменения. Оркестратор
 целиком проверяли в smoke-режиме, а полные измерения запускали отдельными
-шагами. [Отчёт этапа 7](reports/task_reports/stage_7_report.md).
+шагами.
 
 ## Точки входа в код
 
@@ -157,8 +156,6 @@ uv run --locked python scripts/run_experiments.py
 Основные параметры эксперимента записаны в
 [`configs/llama_3_2_1b.yaml`](configs/llama_3_2_1b.yaml).
 `quantize_llama.py` и INT4 GEMM-бенчмарк задают размер группы 128 в коде.
-Подробности реализации и проверок по этапам собраны в
-[`reports/task_reports/`](reports/task_reports/).
 
 ## Известные проблемы
 

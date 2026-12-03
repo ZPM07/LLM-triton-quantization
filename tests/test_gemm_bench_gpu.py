@@ -1,6 +1,6 @@
-"""GPU-тесты примитивов benchmark-а этапа 4: замерщик, общий кейс, autotune.
+"""GPU-тесты примитивов benchmark-а: замерщик, общий кейс, autotune.
 
-Замер latency обязан соответствовать правилам ТЗ: CUDA events, прогрев до
+Замер latency обязан соответствовать правилам: CUDA events, прогрев до
 измерений, синхронизация, медиана/p95/std и сырые времена каждого повтора.
 """
 
@@ -47,7 +47,7 @@ def test_measure_latency_excludes_warmup_from_times():
 
 
 def test_make_gemm_case_shares_one_weight_matrix():
-    """BF16-вес и packed INT4-вес — из одной исходной матрицы (ТЗ §этап 4)."""
+    """BF16-вес и packed INT4-вес — из одной исходной матрицы."""
     n, k, m = 64, 256, 16
     case = make_gemm_case(n, k, m, device=DEVICE)
 

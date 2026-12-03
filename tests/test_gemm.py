@@ -1,4 +1,4 @@
-"""Тесты этапа 3: Triton INT4 GEMM с fused распаковкой.
+"""Тесты Triton INT4 GEMM с fused распаковкой.
 
 GPU (маркер gpu): сверка с PyTorch reference (unpack -> dequantize ->
 X @ W.T) на реальных формах слоёв Llama и граничных формах, M=128/512/2048,
@@ -19,7 +19,7 @@ pytestmark = pytest.mark.gpu
 
 DEVICE = "cuda"
 GROUP_SIZE = 128
-# Исходная точка ТЗ для BF16 output; фактические ошибки замеряются отдельно.
+# Фиксированный допуск для BF16 output; фактические ошибки замеряются отдельно.
 RTOL = 2e-2
 ATOL = 2e-2
 

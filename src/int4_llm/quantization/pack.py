@@ -1,4 +1,4 @@
-"""PyTorch reference упаковки signed INT4 в INT8 и INT32 (ТЗ §3.3).
+"""PyTorch reference упаковки signed INT4 в INT8 и INT32.
 
 Layout (единственный для reference, Triton-кернелов, GEMM и тестов):
 

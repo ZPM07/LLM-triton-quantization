@@ -1,5 +1,5 @@
 # Фиксируемые параметры эксперимента (значения задает технический контракт проекта).
-# Значения менять только по согласованию; null = выбор ещё не зафиксирован.
+# null = выбор ещё не зафиксирован.
 
 model_id: unsloth/Llama-3.2-1B-Instruct
 activation_dtype: bfloat16
@@ -8,7 +8,7 @@ quantization:
   method: symmetric_per_group   # signed INT4, two's complement, диапазон [-8, 7]
   group_size: 128               # группы вдоль K каждой строки весов
   scale_compute_dtype: float32  # amax и scale считаются в FP32
-  scale_store_dtype: float16    # выбран fp16, зафиксирован на этапе 1
+  scale_store_dtype: float16
 
 packing:
   primary: int8                 # 2 INT4 на байт; чётный индекс — младший nibble
@@ -24,10 +24,10 @@ perplexity:
   dataset: Salesforce/wikitext
   dataset_config: wikitext-2-raw-v1
   split: test
-  revision: b08601e04326c79dfdd32d625aee71d232d685c3  # пин версии хаба (этап 6)
-  sequence_length: 1024         # зафиксировано на этапе 6: окна 1024,
+  revision: b08601e04326c79dfdd32d625aee71d232d685c3  # пин версии хаба
+  sequence_length: 1024         # окна 1024,
   stride: 512                   # stride 512, каждый токен засчитан ровно один раз
 
-# Область замены слоёв (этап 0): все nn.Linear внутри трансформер-блоков
+# Область замены слоёв: все nn.Linear внутри трансформер-блоков
 # (attention и MLP проекции); embed_tokens и lm_head по умолчанию не квантизовать.
 quantize_layers: transformer_blocks_linear

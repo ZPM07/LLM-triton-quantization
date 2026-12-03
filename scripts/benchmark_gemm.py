@@ -1,4 +1,4 @@
-"""Этап 0: BF16 baseline латентности GEMM на реальных формах слоёв модели.
+"""BF16 baseline латентности GEMM на реальных формах слоёв модели.
 
 Формы (N, K) берутся из results/model_layers.csv (целевые слои), M — из
 configs/llama_3_2_1b.yaml. Артефакты: results/benchmarks/baseline_gemm.csv

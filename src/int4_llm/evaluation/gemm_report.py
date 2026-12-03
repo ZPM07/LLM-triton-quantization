@@ -1,4 +1,4 @@
-"""Сборка строк и артефактов результатов этапа 4.
+"""Сборка строк и артефактов результатов benchmark-а.
 
 Одна строка benchmark-CSV — один замер (experiment, method, форма, M);
 сырые времена всех повторов складываются в JSON с мета-данными прогона
@@ -136,7 +136,7 @@ def _write_csv(path: Path, columns: tuple, rows: list) -> None:
 
 def write_artifacts(result: dict, gemm_dir: Path,
                     env_snapshot: Path) -> None:
-    """Пишет все артефакты этапа 4: CSV, raw JSON, autotune CSV, PNG, снимок."""
+    """Пишет все артефакты benchmark-а: CSV, raw JSON, autotune CSV, PNG, снимок."""
     _write_csv(gemm_dir / BENCH_CSV_NAME, GEMM_BENCH_CSV_COLUMNS,
                result["rows"])
     _write_csv(gemm_dir / AUTOTUNE_CSV_NAME, AUTOTUNE_CSV_COLUMNS,

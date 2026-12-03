@@ -3,7 +3,7 @@
 CUDA-путь (Triton) покрывает tests/test_quant_linear_gpu.py; здесь — контракты
 слоя и CPU reference-путь: сверка с деquantized-эталоном в допуске GEMM
 (rtol=atol=2e-2, конфиг), сохранение исходных размеров/bias и отсутствие
-full-precision весов вне debug-режима (ТЗ этап 5, задачи 1, 4, 7).
+full-precision весов вне debug-режима.
 """
 
 import pytest

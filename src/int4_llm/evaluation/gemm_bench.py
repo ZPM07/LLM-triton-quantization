@@ -1,6 +1,6 @@
-"""Примитивы benchmark-а этапа 4: замер latency, общий кейс, производные метрики.
+"""Примитивы benchmark INT4 GEMM: замер latency, общий кейс, производные метрики.
 
-Правила измерения по ТЗ §этап 4: прогрев до измерений, CUDA events на каждую
+Правила измерения: прогрев до измерений, CUDA events на каждую
 операцию с синхронизацией после каждого повтора, median/mean/std/p95 и сырые
 времена каждого повтора. ``GemmCase`` гарантирует одинаковые входные активации
 и одну исходную матрицу весов для BF16- и INT4-путей. Все CUDA-операции
@@ -20,7 +20,7 @@ from int4_llm.quantization.reference import quantize_weight_reference
 
 DEFAULT_WARMUP_ITERS = 25
 DEFAULT_MEASUREMENT_ITERS = 100
-# Канонический seed кейсов этапа 4; фиксируется в meta raw JSON.
+# Канонический seed кейсов; фиксируется в meta raw JSON.
 CASE_SEED = 0
 
 EXPERIMENT_GEMM_ONLY = "gemm_kernel_only"
@@ -127,7 +127,7 @@ def make_gemm_case(n: int, k: int, m: int, *, group_size: int = 128,
     """Кейс с одной исходной матрицей весов для обоих путей и общим X.
 
     Вес и bias — BF16: целевые слои Llama — BF16 без bias, bias синтетический
-    (задокументировано в отчёте этапа). Квантизация считается от BF16-веса.
+    Квантизация считается от BF16-веса.
     Устройство тензоров должно быть текущим CUDA-устройством (контракт
     measure_latency).
     """
@@ -143,7 +143,7 @@ def make_gemm_case(n: int, k: int, m: int, *, group_size: int = 128,
 
 
 def effective_tflops(m: int, n: int, k: int, median_ms: float) -> float:
-    """Эффективная GEMM-производительность: FLOPs = 2*M*N*K (формула из ТЗ)."""
+    """Эффективная GEMM-производительность: FLOPs = 2*M*N*K."""
     return 2 * m * n * k / (median_ms / 1000.0) / 1e12
 
 

@@ -1,4 +1,4 @@
-"""Этап 0: загрузка модели, программная инспекция nn.Linear, smoke forward pass.
+"""Загрузка модели, программная инспекция nn.Linear, smoke forward pass.
 
 HF-кэш направляется в models/hf до импорта transformers. Первый запуск
 скачивает веса (~2.5 ГБ). Артефакт: results/model_layers.csv.

@@ -1,4 +1,4 @@
-"""Квантизация: PyTorch reference квантизации (этап 1) и packing INT4 (этап 2)."""
+"""Квантизация: PyTorch reference квантизации и packing INT4."""
 
 from int4_llm.quantization.pack import (pack_int32, pack_int8, unpack_int32,
                                         unpack_int8)

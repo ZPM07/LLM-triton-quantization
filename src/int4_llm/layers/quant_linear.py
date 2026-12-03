@@ -1,10 +1,10 @@
 """``QuantLinear`` — слой ``nn.Linear`` на packed INT4-весах и Triton GEMM.
 
-Веса хранятся в контракте ТЗ §3.3: packed int8 ``[N, ceil(K/2)]`` и scales
+Веса хранятся в контрактном формате: packed int8 ``[N, ceil(K/2)]`` и scales
 FP16 ``[N, ceil(K/group_size)]``; full-precision вес после конвертации не
 хранится (в debug-режиме — непостоянный buffer, вне state_dict). Вход любой
 размерности ``[..., K]``: leading-размеры сворачиваются в ``M``, вызывается
-GEMM, форма восстанавливается (задача 7 этапа 5).
+GEMM, форма восстанавливается.
 
 CUDA-входы считают ``int4_llm.kernels.int4_gemm.int4_gemm`` (fused dequant +
 BF16 ``tl.dot``); на CPU слой считает тот же контракт torch-эталонами
@@ -76,8 +76,8 @@ class QuantLinear(nn.Module):
                     tiling: dict | None = None) -> "QuantLinear":
         """Квантует и упаковывает веса ``nn.Linear`` в QuantLinear.
 
-        На CUDA квантизация идёт Triton-кернелом, упаковка — Triton-кернелом
-        этапа 2; на CPU оба шага — reference (побитовая идентичность путей —
+        На CUDA квантизация идёт Triton-кернелом, упаковка — тоже Triton-кернелом;
+        на CPU оба шага — reference (побитовая идентичность путей —
         паритет-тесты кернелов). Исходные веса в объект не
         попадают; при ``debug_keep_original`` сохраняются непостоянным
         buffer'ом ``original_weight_debug`` (вне state_dict/checkpoint).

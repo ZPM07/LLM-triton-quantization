@@ -2,7 +2,7 @@
 
 Область замены определяет ``discover_linear_layers`` (признак по дереву
 модулей: Linear внутри nn.ModuleList), а не имена слоёв — тот же источник
-истины, что и ``results/model_layers.csv`` этапа 0. Модуль не зависит от
+истины, что и ``results/model_layers.csv``. Модуль не зависит от
 HF/transformers и работает с любым nn.Module.
 """
 

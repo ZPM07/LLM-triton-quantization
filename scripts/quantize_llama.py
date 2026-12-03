@@ -1,4 +1,4 @@
-"""Этап 5: интеграция QuantLinear в Llama-3.2-1B.
+"""Интеграция QuantLinear в Llama-3.2-1B.
 
 Порядок: baseline logits → сверка одного слоя с reference → forward одного
 блока → послойные ошибки квантизации весов → программная замена и учёт байт
@@ -147,7 +147,7 @@ def logits_metrics(baseline: torch.Tensor, quantized: torch.Tensor) -> dict:
 
 
 def target_bytes_from_inventory() -> int:
-    """Сумма weight_bytes целевых слоёв из results/model_layers.csv (этап 0)."""
+    """Сумма weight_bytes целевых слоёв из results/model_layers.csv."""
     total = 0
     with open(RESULTS_DIR / "model_layers.csv", newline="",
               encoding="utf-8") as handle:

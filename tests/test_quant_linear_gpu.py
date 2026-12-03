@@ -1,9 +1,9 @@
 """GPU-тесты QuantLinear: Triton-путь, сверка с эталоном, inference режимы.
 
-Ключевой критерий этапа 5 — «QuantLinear совпадает с reference в пределах
+Ключевой критерий — «QuantLinear совпадает с reference в пределах
 зафиксированного допуска»: эталон — ``int4_gemm_reference`` (_unpack/dequant/
 FP32-матму, та же семантика операндов, что у кернела) с bias-эпилогом до
-округления; допуск rtol=atol=2e-2 (конфиг, этап 3).
+округления; допуск rtol=atol=2e-2 (конфиг).
 """
 
 import copy

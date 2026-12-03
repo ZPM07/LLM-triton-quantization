@@ -19,9 +19,6 @@ ENVIRONMENT_RESULTS_DIR = RESULTS_DIR / 'environment'
 QUANTIZATION_RESULTS_DIR = RESULTS_DIR / 'quantization'
 QUANTIZE_KERNEL_RESULTS_DIR = RESULTS_DIR / 'quantize_kernel'
 
-# Отчёты по этапам
-REPORTS_DIR = PROJECT_ROOT / 'reports' / 'task_reports'
-
 # Конфигурации экспериментов
 CONFIGS_DIR = PROJECT_ROOT / 'configs'
 
@@ -35,6 +32,6 @@ for directory in (RESULTS_DIR, BENCHMARK_RESULTS_DIR, GEMM_RESULTS_DIR,
                   PERPLEXITY_RESULTS_DIR,
                   ENVIRONMENT_RESULTS_DIR, QUANTIZATION_RESULTS_DIR,
                   QUANTIZE_KERNEL_RESULTS_DIR,
-                  REPORTS_DIR, CONFIGS_DIR,
+                  CONFIGS_DIR,
                   MODELS_DIR, HF_HOME_DIR, QUANTIZED_MODELS_DIR):
     directory.mkdir(parents=True, exist_ok=True)

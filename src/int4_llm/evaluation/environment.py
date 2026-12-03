@@ -117,7 +117,7 @@ GPU_LIMITS_QUERY = ("clocks.sm,clocks.max.sm,power.limit,power.default_limit,"
 def collect_gpu_limits_info(device_index: int = 0) -> dict:
     """Частоты, лимиты питания и состояние GPU для воспроизводимости замеров.
 
-    Требования этапа 4 фиксируют clock/power ограничения, если доступны.
+    Clock/power ограничения фиксируются, если доступны.
     device_index передаётся nvidia-smi напрямую: при выставленном
     CUDA_VISIBLE_DEVICES нумерация nvidia-smi может не совпадать с torch,
     тогда в снимок попадут данные другой физической карты. При недоступном

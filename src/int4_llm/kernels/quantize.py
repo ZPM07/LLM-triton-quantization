@@ -1,10 +1,10 @@
 """Triton-кернел симметричной per-group INT4-квантизации весов.
 
-Числовой договор — формула reference (``int4_llm.quantization.reference``,
-ТЗ §2): вычисления в FP32, ``scale = amax/7`` (при ``amax = 0`` scale = 1),
+Числовой договор — формула reference (``int4_llm.quantization.reference``):
+вычисления в FP32, ``scale = amax/7`` (при ``amax = 0`` scale = 1),
 округление round-half-to-even, ``clip(Q, -8, 7)``. Кернел обязан давать
 ``q`` и ``scales`` побитово идентично reference на всех устройствах — на
-этом держится неизменность весов, checkpoint и замеров этапов 5–6
+этом держится неизменность весов, checkpoint и прежних замеров
 (паритет-тесты ``tests/test_quantize_kernel_gpu.py``).
 
 scales пишутся из кернела в FP32, а в store-dtype приводятся средствами

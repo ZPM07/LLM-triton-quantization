@@ -1,4 +1,4 @@
-"""Тесты этапа 2: упаковка INT4 в INT8/INT32.
+"""Тесты упаковки INT4 в INT8/INT32.
 
 CPU: PyTorch reference pack/unpack, точный nibble layout, padding, учёт
 памяти. GPU (маркер gpu): Triton-кернелы дают побитово те же packed
@@ -19,7 +19,7 @@ from int4_llm.quantization.pack import (pack_int32, pack_int8, unpack_int32,
 from int4_llm.quantization.reference import (dequantize_weight_reference,
                                              quantize_weight_reference)
 
-# Формы из ТЗ §8.3 плюс границы 8/16/128 в чётном и нечётном варианте.
+# Произвольные формы плюс границы 8/16/128 в чётном и нечётном варианте.
 SHAPES = [(1, 1), (3, 5), (7, 127), (8, 128), (17, 129), (4, 256), (5, 300)]
 BOUNDARY_SHAPES = [(2, k) for k in (1, 2, 3, 7, 8, 9, 15, 16, 17, 127, 128, 129)]
 ALL_SHAPES = SHAPES + BOUNDARY_SHAPES
@@ -34,7 +34,7 @@ TRITON_PACKERS = [("int8", pack_int8_triton, unpack_int8_triton, pack_int8,
 
 # Все 16 значений signed INT4: two's complement nibble'ы 8,9,...,15,0,...,7.
 ALL_VALUES = list(range(-8, 8))
-# Граничные значения, обязательные по критерию приёмки этапа 2.
+# Граничные значения, обязательные для покрытия.
 EDGE_VALUES = [-8, -7, -1, 0, 1, 7]
 
 
@@ -52,7 +52,7 @@ def packed_int32_words(packed: torch.Tensor) -> list[int]:
 
 
 # ---------------------------------------------------------------------------
-# Reference INT8: точный nibble layout (ТЗ §3.3)
+# Reference INT8: точный nibble layout
 # ---------------------------------------------------------------------------
 
 def test_pack_int8_exact_nibble_layout():
@@ -138,7 +138,7 @@ def test_pack_roundtrip_zero_matrix(shape, label, pack, unpack, items_per_unit):
 
 
 # ---------------------------------------------------------------------------
-# Интеграция с reference-квантизацией этапа 1
+# Интеграция с reference-квантизацией
 # ---------------------------------------------------------------------------
 
 @pytest.mark.parametrize("label,pack,unpack,items_per_unit", PACKERS,
