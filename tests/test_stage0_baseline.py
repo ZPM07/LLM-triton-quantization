@@ -51,6 +51,8 @@ def test_config_pinned_values():
     assert config["perplexity"]["dataset"] == "Salesforce/wikitext"
     assert config["perplexity"]["dataset_config"] == "wikitext-2-raw-v1"
     assert config["perplexity"]["split"] == "test"
+    assert config["perplexity"]["sequence_length"] == 1024
+    assert config["perplexity"]["stride"] == 512
 
 
 class ToyBlock(nn.Module):

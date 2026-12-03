@@ -45,10 +45,8 @@ class QuantizationErrorMetrics:
     max_abs_error: float
 
 
-def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
-                              scale_dtype: torch.dtype = DEFAULT_SCALE_STORE_DTYPE,
-                              ) -> QuantizedWeightReference:
-    """Квантует 2D матрицу весов [N, K] симметрично per-group вдоль K."""
+def validate_weight_matrix(weight: torch.Tensor, group_size: int) -> None:
+    """Общая валидация входа квантизации: contract единый для reference и кернела."""
     if weight.ndim != 2:
         error = f"Ожидается 2D матрица весов, получена форма {tuple(weight.shape)}"
         logger.error(error)
@@ -62,6 +60,13 @@ def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
         logger.error(error)
         raise ValueError(error)
 
+
+def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
+                              scale_dtype: torch.dtype = DEFAULT_SCALE_STORE_DTYPE,
+                              ) -> QuantizedWeightReference:
+    """Квантует 2D матрицу весов [N, K] симметрично per-group вдоль K."""
+    validate_weight_matrix(weight, group_size)
+
     n_rows, k_cols = weight.shape
     num_groups = ceil(k_cols / group_size)
     padded_k = num_groups * group_size
@@ -71,7 +76,11 @@ def quantize_weight_reference(weight: torch.Tensor, group_size: int = 128,
 
     grouped = weight_fp32.reshape(n_rows, num_groups, group_size)
     amax = grouped.abs().amax(dim=-1, keepdim=True)
-    scale_fp32 = torch.where(amax > 0, amax / QMAX, torch.ones_like(amax))
+    # Деление tensor/tensor, а не на python-скаляр: на CUDA скалярное деление
+    # — умножение на обратную величину и даёт другие ulp, чем на CPU; квант
+    # обязан совпадать на обоих устройствах побитово.
+    qmax_tensor = torch.full_like(amax, float(QMAX))
+    scale_fp32 = torch.where(amax > 0, amax / qmax_tensor, torch.ones_like(amax))
 
     quantized = torch.round(grouped / scale_fp32).clamp(QMIN, QMAX)
     scales = scale_fp32.squeeze(-1).to(scale_dtype)

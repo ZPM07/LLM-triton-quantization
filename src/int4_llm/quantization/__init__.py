@@ -1,5 +1,7 @@
-"""Квантизация: PyTorch reference (этап 1); кернелы и packing добавляются позже."""
+"""Квантизация: PyTorch reference квантизации (этап 1) и packing INT4 (этап 2)."""
 
+from int4_llm.quantization.pack import (pack_int32, pack_int8, unpack_int32,
+                                        unpack_int8)
 from int4_llm.quantization.reference import (QuantizationErrorMetrics,
                                              QuantizedWeightReference,
                                              compute_quantization_error,
@@ -11,5 +13,9 @@ __all__ = [
     "QuantizedWeightReference",
     "compute_quantization_error",
     "dequantize_weight_reference",
+    "pack_int32",
+    "pack_int8",
     "quantize_weight_reference",
+    "unpack_int32",
+    "unpack_int8",
 ]

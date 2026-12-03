@@ -24,8 +24,9 @@ perplexity:
   dataset: Salesforce/wikitext
   dataset_config: wikitext-2-raw-v1
   split: test
-  sequence_length: null         # методику (длина, stride/окно, маски) зафиксировать на этапе 6
-  stride: null
+  revision: b08601e04326c79dfdd32d625aee71d232d685c3  # пин версии хаба (этап 6)
+  sequence_length: 1024         # зафиксировано на этапе 6: окна 1024,
+  stride: 512                   # stride 512, каждый токен засчитан ровно один раз
 
 # Область замены слоёв (этап 0): все nn.Linear внутри трансформер-блоков
 # (attention и MLP проекции); embed_tokens и lm_head по умолчанию не квантизовать.
