@@ -29,7 +29,7 @@
   h1 { font-size: clamp(40px, 6vw, 88px); }
   h2 { font-size: clamp(30px, 3.8vw, 58px); }
   h3 { font-size: 1em; }
-  code { font-size: .93em; overflow-wrap: anywhere; }
+  code { font-size: max(13px, .93em); overflow-wrap: anywhere; }
   .slide {
     display: grid;
     align-content: center;
@@ -104,12 +104,17 @@
     .grid, .three { grid-template-columns: 1fr; }
     .slide { align-content: start; }
   }
+  @media (max-height: 960px) {
+    .slide { padding: clamp(18px, 2.5vh, 26px) clamp(22px, 5vw, 64px); gap: clamp(10px, 1.6vh, 18px); }
+  }
   @media print {
     body { color: #16212a; background: white; font-size: 15px; }
     .slide, .slide[hidden] { display: grid !important; min-height: 0; break-after: page; }
     .slide:last-child { break-after: auto; }
     .card { background: white; }
     .label, .value, .label a, .foot, figcaption, dt, .cost { color: #16212a; }
+    .chart-strip { overflow: visible; }
+    .chart-strip img { min-width: 0; width: 100%; }
     nav { display: none; }
   }
 </style>
