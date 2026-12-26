@@ -107,7 +107,7 @@ smoke.
 Smoke сам пропускает инспекцию и запись в `results/`, но сохраняет checkpoint
 в `models/checkpoints/llama_3_2_1b_int4_g128.pt`, заменяя файл по этому пути.
 Для просмотра существующих измерений достаточно открыть графики или
-[HTML-презентацию](docs/presentation_v2.html). Для GPU-тестов на свободном
+[презентацию](docs/presentation.pdf). Для GPU-тестов на свободном
 устройстве используйте
 `uv run --locked pytest tests`.
 
